@@ -11,7 +11,7 @@ O Elon não programa: explique passos de terminal um de cada vez e entregue arqu
 - Apps que ele usa: **Waze** (mapa), **Deezer** (música), **WhatsApp** (mensagens).
   Quer **acionar o Google Assistente** pelo menu e falar com ele pelo intercomunicador do capacete.
 - Celular: **Samsung Galaxy S23 Ultra** (One UI). Moto: Himalayan 450 2026. Firmware do painel: desconhecido (o autor original usa 11.63).
-- Ele achou a v1 "muito quadrada". O visual aprovado para seguir é o **redondo**
+- Ele achou a v1 "muito quadrada". A proposta seguinte é o visual **redondo** (ainda sem aprovação dele)
   (carrossel de círculos estilo relógio) — referência viva em `docs/design/cockpit-simulador.html`
   (abra no navegador; é a especificação visual e de comportamento, com as mesmas medidas do quadro 526×300).
 
@@ -49,7 +49,7 @@ inclusive o voltar da manopla, e anotar os códigos.**
    - APK sai em `app/build/outputs/apk/debug/`.
    - Instalar: celular com **Depuração USB** ligada, cabo, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
      A chave de debug do PC é diferente da do GitHub: na primeira vez precisa desinstalar o Northstar do celular.
-2. **Portar o visual redondo** do simulador para `CockpitRenderer.kt` (cards Waze / Deezer / WhatsApp / Google,
+2. **Se o Elon aprovar o simulador, portar o visual redondo** do simulador para `CockpitRenderer.kt` (cards Waze / Deezer / WhatsApp / Google,
    relógio no topo, carrossel com vizinhos menores, telas de Waze, Deezer, WhatsApp e Google).
 3. **Botão voltar da manopla**: depois de descobrir o código na moto, colocar no conjunto `BACK` de `CockpitMenu.kt`.
 4. **Card Waze**: ler a notificação contínua do Waze durante a rota (próxima curva + distância).
