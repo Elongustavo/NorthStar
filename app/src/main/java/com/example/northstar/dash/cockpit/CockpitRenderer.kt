@@ -78,7 +78,7 @@ object CockpitRenderer {
             when (name) {
                 "Música" -> drawNote(canvas, icx, icy)
                 "Mensagens" -> drawEnvelope(canvas, icx, icy)
-                else -> drawPin(canvas, icx, icy)
+                else -> drawPin(canvas, icx, icy, if (sel) tileSelPaint.color else tilePaint.color)
             }
             canvas.drawText(name, icx, top + tileH - 18f, labelPaint)
             left += tileW + gap
@@ -138,7 +138,7 @@ object CockpitRenderer {
         c.drawPath(path, iconStroke)
     }
 
-    private fun drawPin(c: Canvas, x: Float, y: Float) {
+    private fun drawPin(c: Canvas, x: Float, y: Float, hole: Int) {
         path.reset()
         path.moveTo(x, y + 18f)
         path.lineTo(x - 11f, y - 2f)
@@ -146,8 +146,10 @@ object CockpitRenderer {
         path.close()
         c.drawPath(path, iconPaint)
         c.drawCircle(x, y - 6f, 12f, iconPaint)
-        iconPaint.color = Color.rgb(32, 36, 42)
+        val keep = iconPaint.color
+        iconPaint.color = hole
         c.drawCircle(x, y - 6f, 4.5f, iconPaint)
+        iconPaint.color = keep
     }
 
     // ── Texto ────────────────────────────────────────────────────────────
