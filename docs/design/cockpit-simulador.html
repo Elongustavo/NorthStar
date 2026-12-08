@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador do painel</title>
+<meta name="claude:search" content="Simulador interativo de um menu redondo para o painel circular de uma moto. A pessoa aperta um joystick de cinco direções e um botão voltar na tela e vê um carrossel de círculos (navegação, música, mensagens, assistente de voz) reagir no visor, com registro dos códigos de cada clique. Parece o console de instrumentos de uma motocicleta à noite, com visor circular e detalhes dourados.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: workshop test bench — direct, technical, calm.
+   IDEA: the motorcycle's round instrument console at night, lifted onto a bench.
+   PICTURE: the round dash itself, live, with the joystick and grip button beside it.
+   COLOUR and TYPE: console charcoal, dash-gold accent, signal red for calls; Barlow Condensed like cluster lettering.
+   LAYOUT: dash + controls first screen, then switches, then the click log. */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe6,#121315);--panel:light-dark(#ffffff,#1b1d20);--ink:light-dark(#17181a,#eceae4);--mute:light-dark(#5f6266,#9ea2a8);--line:light-dark(#d6d4cd,#2c2f34);--gold:#e8b648;--goldink:light-dark(#8a6514,#e8b648);--red:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding:clamp(20px,4vw,48px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center;max-width:1180px;margin:0 auto}
+.head h1{font-size:clamp(30px,4.4vw,46px);text-wrap:balance}
+.head p{color:var(--mute);margin:8px 0 0;max-width:60ch}
+.console{background:radial-gradient(120% 90% at 50% 20%,#2a2d32,#0b0c0e 70%);border-radius:28px;padding:clamp(14px,3vw,28px);box-shadow:0 30px 60px -30px #000a,inset 0 1px 0 #ffffff14}
+.console canvas{display:block;width:100%;height:auto;aspect-ratio:1;max-width:520px;margin:0 auto}
+.side{display:grid;gap:16px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:8px;justify-content:center}
+.pad button,.grip{border:0;border-radius:50%;background:var(--panel);color:var(--ink);font:600 20px Barlow,sans-serif;box-shadow:0 1px 0 var(--line),0 6px 14px -8px #0006;cursor:pointer;outline-offset:3px}
+.pad button:active,.grip:active{transform:translateY(1px);background:var(--gold);color:#17181a}
+.pad .c{background:var(--gold);color:#17181a;font-size:13px}
+.pad .u{grid-area:1/2}.pad .l{grid-area:2/1}.pad .c{grid-area:2/2}.pad .r{grid-area:2/3}.pad .d{grid-area:3/2}
+.grip{display:block;margin:0 auto;border-radius:22px;min-height:48px;padding:0 22px;font-size:15px}
+.readout{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.readout b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:22px;color:var(--goldink)}
+.readout small{color:var(--mute);font-size:13px}
+.bar{height:4px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);width:0}
+.keys{font-size:13px;color:var(--mute);text-align:center}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band">
+  <div class="top">
+    <div>
+      <div class="head" style="margin-bottom:18px">
+        <h1>Menu redondo do painel</h1>
+        <p>Proposta 2: carrossel de círculos com Waze, Deezer, WhatsApp e Google. Use o joystick e o botão voltar ao lado, ou o teclado.</p>
+      </div>
+      <div class="console"><canvas id="dash" width="560" height="560" aria-label="Visor redondo do painel"></canvas></div>
+    </div>
+    <div class="side">
+      <div class="pad" role="group" aria-label="Joystick">
+        <button class="u" data-k="up" aria-label="Cima">▲</button>
+        <button class="l" data-k="left" aria-label="Esquerda">◀</button>
+        <button class="c" data-k="in" aria-label="Centro">centro</button>
+        <button class="r" data-k="right" aria-label="Direita">▶</button>
+        <button class="d" data-k="down" aria-label="Baixo">▼</button>
+      </div>
+      <button class="grip" data-k="back">Voltar (atrás da manopla)</button>
+      <div class="keys">Setas = joystick · Enter = centro · Backspace = voltar. Centro abre o menu; 3 cliques rápidos também.</div>
+      <div class="readout" aria-live="polite">
+        <small>Joystick (como aparece no app)</small>
+        <b id="last">—</b>
+        <small id="code">nenhum clique ainda</small>
+        <div class="bar"><i id="idle"></i></div>
+        <small id="idleTxt">menu fechado</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.ctrl{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.box h2{font-size:22px;margin-bottom:10px}
+.box p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.act{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px Barlow,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#17181a}
+.act{width:100%;margin-top:6px;text-align:left}
+.act.call{border-color:var(--red);color:var(--red)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="ctrl">
+    <div class="box">
+      <h2>Fazer acontecer no celular</h2>
+      <p>Rotas, músicas e mensagens são de exemplo.</p>
+      <button class="act" id="waze">Waze: começar uma rota</button>
+      <button class="act" id="play">Deezer: tocar / trocar música</button>
+      <button class="act" id="msg">WhatsApp: chegar mensagem</button>
+      <button class="act call" id="call">Simular chamada tocando</button>
+    </div>
+    <div class="box">
+      <h2>Modo do painel</h2>
+      <p>O painel manda códigos diferentes nos lados conforme a tela em que está. No modo mapa o cima não tem código documentado.</p>
+      <div class="seg" id="mode">
+        <button aria-pressed="true" data-v="map">Mapa (0x13/0x14/0x15)</button>
+        <button aria-pressed="false" data-v="media">Música (0x09/0x0A)</button>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Fluidez</h2>
+      <p>O painel real recebe de 2 a 4 quadros por segundo; a animação do Google fica em degraus por isso.</p>
+      <div class="seg" id="fps">
+        <button aria-pressed="true" data-v="real">4 fps (real)</button>
+        <button aria-pressed="false" data-v="smooth">Fluido</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.logw{max-width:1180px;margin:0 auto}
+.logw h2{font-size:26px;margin-bottom:10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mute)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="logw">
+    <h2>Registro de cliques</h2>
+    <div class="scroll"><table><thead><tr><th>Hora</th><th>Botão</th><th>Código</th><th>O que aconteceu</th></tr></thead><tbody id="log"><tr><td colspan="4" class="empty">Aperte o joystick pra começar.</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<script>
+{
+// ── Códigos documentados (better-dash + Northstar) ────────────────────
+const UP=0x06,DOWN=0x07,IN=0x18,MR=0x09,ML=0x0A,MAPR=0x13,MAPL=0x14,MAPD=0x15,GRIP=-1;
+const OPEN=[IN,UP],NEXT=[MR,MAPR],PREV=[ML,MAPL],SELECT=[IN,UP],BACK=[DOWN,MAPD,GRIP];
+const IDLE=15000,TRIPLE=1200,ASSIST_MS=9000;
+const HOME=['Waze','Música','WhatsApp','Google'];
+const S={open:false,page:'HOME',sel:0,msg:0,last:0,presses:[],zoom:15,assistAt:0,
+  mode:'map',fps:'real',history:[],banner:null,call:null,nav:null,
+  tracks:[['Highway Star','Deep Purple'],['Born to Be Wild','Steppenwolf'],['Ride','Twenty One Pilots']],ti:-1,playing:false};
+const msgs=[['Grupo da trilha','Saímos às 7h do posto da BR-101, não atrasa!'],['Oficina','Sua corrente chegou, pode passar amanhã depois das 14h.'],['Casa','Chegou bem? Me manda uma mensagem quando parar.']];
+const routes=[{dist:'300 m',turn:'right',road:'Rua das Palmeiras',eta:'chegada 22:31'},{dist:'1,2 km',turn:'left',road:'Rodovia SC-281',eta:'chegada 22:48'}];
+let mi=0,ri=0;
+
+const hex=c=>c<0?'?':'0x'+c.toString(16).toUpperCase().padStart(2,'0');
+const isOpen=()=>{if(!S.open)return false;if(Date.now()-S.last>IDLE&&S.page!=='ASSIST'){S.open=false;S.page='HOME';return false}return true};
+const np=()=>S.ti<0?null:{title:S.tracks[S.ti][0],artist:S.tracks[S.ti][1]};
+const skip=d=>{if(S.ti<0)return;S.ti=(S.ti+d+S.tracks.length)%S.tracks.length;S.playing=true};
+const n4=HOME.length;
+
+function enter(){
+  const n=HOME[S.sel];
+  if(n==='Waze'){S.page='NAV';return 'Menu: Waze'}
+  if(n==='Música'){S.page='MUSIC';return 'Menu: Deezer'}
+  if(n==='WhatsApp'){S.page='MESSAGES';S.msg=0;return 'Menu: WhatsApp'}
+  S.page='ASSIST';S.assistAt=Date.now();return 'Google acionado (fale no capacete)';
+}
+function handleMenu(code){
+  const now=Date.now();
+  if(!isOpen()){
+    if(code===GRIP)return null;
+    S.presses.push(now);S.presses=S.presses.filter(t=>now-t<=TRIPLE);
+    if(OPEN.includes(code)||S.presses.length>=3){S.presses=[];S.open=true;S.page='HOME';S.sel=0;S.last=now;return 'Menu aberto'}
+    return null;
+  }
+  S.last=now;
+  if(BACK.includes(code)){if(S.page==='HOME'){S.open=false;return 'Menu fechado'}S.page='HOME';return 'Menu: início'}
+  switch(S.page){
+    case 'HOME':
+      if(NEXT.includes(code)){S.sel=(S.sel+1)%n4;return 'Menu: '+HOME[S.sel]}
+      if(PREV.includes(code)){S.sel=(S.sel-1+n4)%n4;return 'Menu: '+HOME[S.sel]}
+      if(SELECT.includes(code))return enter();
+      S.sel=(S.sel+1)%n4;return 'Menu: '+HOME[S.sel]+' ('+hex(code)+')';
+    case 'MUSIC':
+      if(NEXT.includes(code)){skip(1);return 'Deezer: próxima'}
+      if(PREV.includes(code)){skip(-1);return 'Deezer: anterior'}
+      if(SELECT.includes(code)){if(S.ti>=0)S.playing=!S.playing;return 'Deezer: play/pause'}
+      return 'Deezer ('+hex(code)+')';
+    case 'MESSAGES':{const n=S.history.length;
+      if(NEXT.includes(code)){if(n)S.msg=(S.msg+1)%n;return `WhatsApp ${S.msg+1}/${n}`}
+      if(PREV.includes(code)){if(n)S.msg=(S.msg-1+n)%n;return `WhatsApp ${S.msg+1}/${n}`}
+      return 'WhatsApp ('+hex(code)+')'}
+    case 'ASSIST':
+      if(SELECT.includes(code)){S.assistAt=Date.now();return 'Google acionado de novo'}
+      return 'Google ('+hex(code)+')';
+    default:return 'Waze ('+hex(code)+')';
+  }
+}
+function onButton(code){
+  const ringing=S.call&&S.call.incoming,active=S.call&&!S.call.incoming;
+  const menu=ringing?null:handleMenu(code);
+  if(menu)return menu;
+  if(ringing&&code===UP){S.call.incoming=false;return 'Call answered'}
+  if(ringing&&code===DOWN){S.call=null;return 'Call rejected'}
+  if(active&&code===DOWN){S.call=null;return 'Call ended'}
+  if(code===GRIP)return 'voltar (fora do menu: o painel decide)';
+  if(code===MAPL){S.zoom=Math.min(18,S.zoom+1);return 'Zoom in (map)'}
+  if(code===MAPR){S.zoom=Math.max(11,S.zoom-1);return 'Zoom out (map)'}
+  if(code===MR){skip(1);return 'Next track'}
+  if(code===ML){skip(-1);return 'Previous track'}
+  return 'code '+code.toString(16).toUpperCase();
+}
+function codeFor(k){
+  if(k==='back')return GRIP;if(k==='in')return IN;
+  if(S.mode==='map')return {up:null,down:MAPD,left:MAPL,right:MAPR}[k];
+  return {up:UP,down:DOWN,left:ML,right:MR}[k];
+}
+const names={up:'Cima',down:'Baixo',left:'Esquerda',right:'Direita',in:'Centro',back:'Voltar (manopla)'};
+const rows=[];
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]);
+function press(k){
+  const c=codeFor(k);
+  const label=c===null?'nada (modo mapa não repassa o cima)':onButton(c);
+  rows.unshift([new Date().toLocaleTimeString('pt-BR'),names[k],c===null?'—':(c===GRIP?'a descobrir':hex(c)),label]);rows.length=Math.min(rows.length,40);
+  document.getElementById('log').innerHTML=rows.map(r=>`<tr><td class="n">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+  document.getElementById('last').textContent=label;
+  document.getElementById('code').textContent=c===null?names[k]+': sem código no modo mapa':names[k]+' mandou '+(c===GRIP?'código a descobrir':hex(c));
+}
+
+// ── Desenho do visor (526×300 dentro do bisel redondo) ────────────────
+const cv=document.getElementById('dash'),ctx=cv.getContext('2d');
+const W=526,H=300,OX=17,OY=130,R=268,DPR=Math.min(window.devicePixelRatio||1,3);
+cv.width=560*DPR;cv.height=560*DPR;
+const gold='rgb(232,182,72)',hi='#fff',lo='rgb(176,182,190)',disc='rgb(30,33,38)',discSel='rgb(52,45,26)';
+const font=(px,b)=>`${b?'700':'400'} ${px}px Roboto, sans-serif`;
+function text(s,x,y,px,b,col,al,ls){ctx.font=font(px,b);ctx.fillStyle=col;ctx.textAlign=al||'center';ctx.textBaseline='alphabetic';
+  if('letterSpacing'in ctx)ctx.letterSpacing=ls||'0px';ctx.fillText(s,x,y);if('letterSpacing'in ctx)ctx.letterSpacing='0px'}
+function fit(s,px,b,maxW){ctx.font=font(px,b);if(ctx.measureText(s).width<=maxW)return s;let e=s.length;
+  while(e>0&&ctx.measureText(s.slice(0,e)+'…').width>maxW)e--;return s.slice(0,e).trimEnd()+'…'}
+function wrap(s,px,maxW,max){ctx.font=font(px,false);const w=s.split(/\s+/).filter(Boolean),L=[];let cur='';
+  for(const x of w){const t=cur?cur+' '+x:x;if(ctx.measureText(t).width<=maxW){cur=t;continue}if(cur)L.push(cur);cur=x;if(L.length===max)break}
+  if(L.length<max&&cur)L.push(cur);const out=L.slice(0,max);
+  if(out.join(' ').length<w.join(' ').length&&out.length)out[out.length-1]=fit(out[out.length-1]+' …',px,false,maxW);return out}
+const circ=(x,y,r,f)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=f;ctx.fill()};
+const ring=(x,y,r,c,w)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()};
+
+function icon(n,x,y,col,s){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
+  if(n==='Waze'){ctx.beginPath();ctx.moveTo(-14,14);ctx.lineTo(-14,0);ctx.quadraticCurveTo(-14,-8,-6,-8);ctx.lineTo(10,-8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(4,-16);ctx.lineTo(13,-8);ctx.lineTo(4,0);ctx.stroke()}
+  else if(n==='Música'){circ(-8,12,7,col);ctx.beginPath();ctx.moveTo(-1.5,12);ctx.lineTo(-1.5,-16);ctx.lineTo(12,-10);ctx.stroke()}
+  else if(n==='WhatsApp'){ctx.beginPath();ctx.arc(0,-2,15,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-9,10);ctx.lineTo(-14,17);ctx.lineTo(-3,13);ctx.stroke();
+    [-6,0,6].forEach(d=>circ(d,-2,2.2,col))}
+  else{ctx.beginPath();ctx.roundRect(-6,-17,12,22,6);ctx.fill();ctx.beginPath();ctx.arc(0,-2,11,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(0,16);ctx.stroke()}
+  ctx.restore();
+}
+function vignette(){const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,300);g.addColorStop(0,'rgba(10,11,13,.9)');g.addColorStop(1,'rgba(6,7,8,.98)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function topLabel(label){const d=new Date();text(label||d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),W/2,36,label?13:16,true,label?gold:hi,'center',label?'2px':'0px')}
+function dots(n,i,y){let x=W/2-(n-1)*7;for(let k=0;k<n;k++){if(k===i){ctx.beginPath();ctx.roundRect(x-8,y-3,16,6,3);ctx.fillStyle=gold;ctx.fill()}else circ(x,y,3,'rgba(255,255,255,.28)');x+=14}}
+function chev(x,y,dir,col){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-4*dir,y-9);ctx.lineTo(x+4*dir,y);ctx.lineTo(x-4*dir,y+9);ctx.stroke();ctx.restore()}
+
+function drawHome(){
+  vignette();topLabel();const cx=W/2,cy=H/2+2;
+  const L=(S.sel-1+n4)%n4,Rr=(S.sel+1)%n4,far=(S.sel+2)%n4;
+  ctx.globalAlpha=.35;circ(cx,cy-6,24,disc);icon(HOME[far],cx,cy-6,lo,.6);ctx.globalAlpha=1;
+  for(const [i,x] of [[L,cx-132],[Rr,cx+132]]){ctx.globalAlpha=.8;circ(x,cy+6,34,disc);icon(HOME[i],x,cy+6,lo,.9);ctx.globalAlpha=1}
+  circ(cx,cy,56,discSel);ring(cx,cy,56,gold,3);icon(HOME[S.sel],cx,cy,gold,1.45);
+  text(HOME[S.sel]==='Música'?'Deezer':HOME[S.sel],cx,cy+88,20,true,hi);dots(n4,S.sel,cy+108);
+  chev(cx-206,cy+6,-1,'rgba(255,255,255,.35)');chev(cx+206,cy+6,1,'rgba(255,255,255,.35)');
+}
+function drawNav(){
+  vignette();topLabel('WAZE');const cx=W/2,cy=H/2;
+  if(!S.nav){circ(cx,cy-14,44,disc);icon('Waze',cx,cy-14,lo,1.3);text('Sem rota no Waze',cx,cy+58,20,true,hi);text('comece uma rota no celular',cx,cy+80,14,false,lo);return}
+  const r=S.nav;circ(cx-120,cy,58,discSel);ring(cx-120,cy,58,gold,3);
+  ctx.save();ctx.translate(cx-120,cy);ctx.scale(r.turn==='left'?-1:1,1);ctx.strokeStyle=gold;ctx.lineWidth=7;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(-10,28);ctx.lineTo(-10,0);ctx.quadraticCurveTo(-10,-12,2,-12);ctx.lineTo(20,-12);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(10,-24);ctx.lineTo(22,-12);ctx.lineTo(10,0);ctx.stroke();ctx.restore();
+  text(r.dist,cx-34,cy-14,40,true,hi,'left');text(fit(r.road,19,false,230),cx-34,cy+16,19,false,lo,'left');text(r.eta,cx-34,cy+44,14,true,gold,'left');
+}
+function drawMusic(){
+  vignette();topLabel('DEEZER');const cx=W/2,cy=H/2-14,p=np();
+  circ(cx,cy,60,disc);[48,38].forEach(r=>ring(cx,cy,r,'rgba(255,255,255,.06)',1));
+  if(p&&S.playing)ring(cx,cy,60,gold,3);
+  circ(cx,cy,22,p?discSel:'rgb(40,43,48)');ctx.fillStyle=p?gold:lo;
+  if(p&&S.playing){ctx.fillRect(cx-7,cy-9,5,18);ctx.fillRect(cx+2,cy-9,5,18)}else{ctx.beginPath();ctx.moveTo(cx-5,cy-10);ctx.lineTo(cx+10,cy);ctx.lineTo(cx-5,cy+10);ctx.fill()}
+  for(const d of [-1,1]){const x=cx+d*150;circ(x,cy,24,disc);ctx.save();ctx.translate(x,cy);ctx.scale(d,1);ctx.fillStyle=lo;
+    ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(5,0);ctx.lineTo(-5,8);ctx.fill();ctx.fillRect(6,-8,3,16);ctx.restore()}
+  if(!p){text('Nada tocando',cx,cy+92,20,true,hi);return}
+  text(fit(p.title,22,true,W*.66),cx,cy+94,22,true,hi);text(fit(p.artist,16,false,W*.6),cx,cy+118,16,false,lo);
+}
+function drawMessages(){
+  vignette();topLabel('WHATSAPP');const cx=W/2,cy=H/2+6,L=S.history;
+  if(!L.length){circ(cx,cy-12,44,disc);icon('WhatsApp',cx,cy-12,lo,1.3);text('Sem mensagens',cx,cy+60,20,true,hi);return}
+  const i=Math.min(S.msg,L.length-1),m=L[i];
+  const bw=W*.66,bh=132,bx=cx-bw/2,by=cy-bh/2-4;
+  ctx.beginPath();ctx.roundRect(bx,by,bw,bh,34);ctx.fillStyle=disc;ctx.fill();
+  circ(bx+38,by+38,20,discSel);text(m.title.slice(0,1).toUpperCase(),bx+38,by+45,18,true,gold);
+  text(fit(m.title,19,true,bw-90),bx+68,by+45,19,true,hi,'left');
+  wrap(m.text,17,bw-56,3).forEach((s,j)=>text(s,bx+28,by+80+j*22,17,false,lo,'left'));
+  if(L.length>1){chev(bx-26,cy-4,-1,'rgba(255,255,255,.45)');chev(bx+bw+26,cy-4,1,'rgba(255,255,255,.45)')}
+  dots(L.length,i,by+bh+20);
+}
+function drawAssist(now){
+  const t=(now-S.assistAt)/1000;
+  if(t>ASSIST_MS/1000){S.page='HOME';S.last=now;return drawHome()}
+  vignette();topLabel('GOOGLE');const cx=W/2,cy=H/2-8;
+  for(let k=0;k<3;k++){const ph=((t*0.9)+k/3)%1;ring(cx,cy,48+ph*70,`rgba(232,182,72,${(1-ph)*.5})`,2)}
+  circ(cx,cy,48,discSel);ring(cx,cy,48,gold,3);icon('Google',cx,cy,gold,1.35);
+  text(t<5?'Fale agora…':'Ouvindo a resposta',cx,cy+86,20,true,hi);text('o Google responde no capacete',cx,cy+108,14,false,lo);
+}
+function drawMap(){
+  ctx.fillStyle='rgb(229,227,223)';ctx.fillRect(0,0,W,H);
+  const s=Math.pow(1.35,S.zoom-15);ctx.save();ctx.translate(W/2,H/2);ctx.scale(s,s);
+  ctx.fillStyle='rgb(206,234,214)';ctx.fillRect(-300,-260,180,140);ctx.fillRect(120,40,220,180);
+  ctx.fillStyle='rgb(170,218,255)';ctx.beginPath();ctx.ellipse(-210,120,120,60,.3,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineCap='round';
+  for(const [w,a,b] of [[14,[-400,-30],[400,10]],[10,[-60,-300],[-20,300]],[8,[90,-300],[150,300]],[6,[-400,-150],[400,-120]],[6,[-400,150],[400,110]]]){ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+  ctx.strokeStyle='rgb(66,133,244)';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-40,300);ctx.lineTo(-40,-14);ctx.lineTo(380,4);ctx.stroke();ctx.restore();
+  circ(W/2-2,H/2+10,17,'rgba(66,133,244,.24)');circ(W/2-2,H/2+10,8,'#fff');circ(W/2-2,H/2+10,5.5,'rgb(66,133,244)');
+}
+function drawBanner(){
+  const b=S.banner;if(!b)return;const age=Date.now()-b.at;if(age<0||age>6000){S.banner=null;return}
+  const bw=W*.62,bh=64,bx=(W-bw)/2,by=H/2-bh/2;
+  ctx.beginPath();ctx.roundRect(bx,by,bw,bh,32);ctx.fillStyle='rgba(20,22,26,.93)';ctx.fill();
+  circ(bx+32,by+32,18,discSel);text(b.title.slice(0,1),bx+32,by+38,16,true,gold);
+  text(fit('WhatsApp · '+b.title,17,true,bw-80),bx+60,by+28,17,true,hi,'left');text(fit(b.text,15,false,bw-80),bx+60,by+49,15,false,lo,'left');
+}
+function drawCall(){
+  if(!S.call||!S.call.incoming)return;const cx=W/2,cy=H/2,bw=W*.56,bh=64;
+  ctx.beginPath();ctx.roundRect(cx-bw/2,cy-bh/2,bw,bh,32);ctx.fillStyle='rgba(20,22,26,.95)';ctx.fill();
+  text('Chamada',cx,cy-12,12,false,lo);text(S.call.caller,cx,cy+7,17,true,hi);text('cima atende · baixo recusa',cx,cy+24,12,true,gold);
+}
+function frame(now){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,560,560);circ(280,280,279,'#050506');
+  ctx.save();ctx.beginPath();ctx.arc(280,280,R,0,Math.PI*2);ctx.clip();ctx.translate(OX,OY);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+  drawMap();
+  if(isOpen()){({HOME:drawHome,NAV:drawNav,MUSIC:drawMusic,MESSAGES:drawMessages,ASSIST:drawAssist})[S.page](now)}else drawBanner();
+  drawCall();ctx.restore();ring(280,280,R+3,'#2b2e33',6);
+  ctx.font='600 13px Barlow, sans-serif';ctx.fillStyle='#6b7077';ctx.textAlign='center';ctx.fillText('contorno do visor aproximado',280,470);
+}
+let lastDraw=0;
+function loop(t){
+  if(t-lastDraw>=(S.fps==='real'?250:16)){frame(Date.now());lastDraw=t}
+  const open=isOpen(),left=open?Math.max(0,IDLE-(Date.now()-S.last)):0;
+  document.getElementById('idle').style.width=(open&&S.page!=='ASSIST'?left/IDLE*100:0)+'%';
+  document.getElementById('idleTxt').textContent=!open?'menu fechado':S.page==='ASSIST'?'Google ouvindo':`fecha sozinho em ${Math.ceil(left/1000)} s`;
+  requestAnimationFrame(loop);
+}
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>press(b.dataset.k)));
+addEventListener('keydown',e=>{const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'in',Backspace:'back'}[e.key];if(m){e.preventDefault();press(m)}});
+function seg(id,key){const el=document.getElementById(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))})}
+seg('mode','mode');seg('fps','fps');
+document.getElementById('msg').addEventListener('click',()=>{const [title,txt]=msgs[mi++%msgs.length];const n={key:'k'+Date.now(),title,text:txt};S.banner={...n,at:Date.now()};S.history=[n,...S.history.filter(x=>x.title!==title)].slice(0,10)});
+document.getElementById('play').addEventListener('click',()=>{S.ti=(S.ti+1)%S.tracks.length;S.playing=true});
+document.getElementById('waze').addEventListener('click',()=>{S.nav=routes[ri++%routes.length]});
+document.getElementById('call').addEventListener('click',()=>{S.call={caller:'Marcos (teste)',incoming:true}});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
