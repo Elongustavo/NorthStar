@@ -27,14 +27,17 @@ object CockpitMenu {
     private const val IN = 0x18          // apertar o centro
     private const val MEDIA_RIGHT = 0x09 // direita no modo música do painel
     private const val MEDIA_LEFT = 0x0A  // esquerda no modo música do painel
-    private const val MAP_PLUS = 0x14    // código de zoom + no modo mapa
-    private const val MAP_MINUS = 0x13   // código de zoom − no modo mapa
+    // Modo mapa, conforme documentado no better-dash ("09 00 0001 XX"): RIGHT=0x13, LEFT=0x14,
+    // DOWN=0x15, CLICK=0x18. Cima não aparece na documentação do modo mapa.
+    private const val MAP_RIGHT = 0x13
+    private const val MAP_LEFT = 0x14
+    private const val MAP_DOWN = 0x15
 
     private val OPEN = setOf(IN, UP)
-    private val NEXT = setOf(MEDIA_RIGHT, MAP_PLUS)
-    private val PREV = setOf(MEDIA_LEFT, MAP_MINUS)
+    private val NEXT = setOf(MEDIA_RIGHT, MAP_RIGHT)
+    private val PREV = setOf(MEDIA_LEFT, MAP_LEFT)
     private val SELECT = setOf(IN, UP)
-    private val BACK = setOf(DOWN)
+    private val BACK = setOf(DOWN, MAP_DOWN)
 
     /** Fecha sozinho depois desse tempo sem mexer, pra nunca ficar preso por cima do mapa. */
     const val IDLE_CLOSE_MS = 15_000L
