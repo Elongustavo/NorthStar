@@ -259,6 +259,9 @@ class MapRenderer(private val tiles: TileProvider) {
             standbyPaint.getTextBounds(msg, 0, msg.length, textBounds)
             canvas.drawText(msg, (w - textBounds.width()) / 2f, h / 2f, standbyPaint)
         }
+
+        // ── Menu de cockpit (por cima de tudo; some sozinho quando fechado) ──
+        com.example.northstar.dash.cockpit.CockpitRenderer.draw(canvas, w, h)
     }
 
     /** Corta o texto com "…" pra caber na largura disponível. */

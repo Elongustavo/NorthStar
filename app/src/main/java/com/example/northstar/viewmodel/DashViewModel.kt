@@ -388,7 +388,9 @@ class DashViewModel(app: Application) : AndroidViewModel(app) {
             val call = com.example.northstar.media.CallInfoProvider.incomingCall.value
             val ringing = call?.incoming == true
             val active  = call != null && !call.incoming
-            val label = when {
+            // Menu de cockpit primeiro (nunca com chamada tocando — atender/recusar tem prioridade).
+            val menuLabel = if (!ringing) com.example.northstar.dash.cockpit.CockpitMenu.handle(code, mediaInfo) else null
+            val label = menuLabel ?: when {
                 // Ringing: IN answers, DOWN rejects. Active call: DOWN hangs up (fixes "can't end").
                 ringing && code == BTN_ANSWER -> { answerCall(call!!); "Call answered" }
                 ringing && code == BTN_REJECT -> { endCall(call!!);    "Call rejected" }
@@ -1069,6 +1071,8 @@ class DashViewModel(app: Application) : AndroidViewModel(app) {
             // Include the incoming-call caller so a call arriving forces an immediate redraw of the
             // banner even when the map is static (otherwise it'd wait for the 2 s forced refresh).
             append(com.example.northstar.media.CallInfoProvider.incomingCall.value?.takeIf { it.incoming }?.caller ?: "")
+            // Menu de cockpit + faixa de notificação: qualquer mudança redesenha na hora.
+            append(com.example.northstar.dash.cockpit.CockpitMenu.signature())
         }
         val now = System.currentTimeMillis()
         // A genuine content change (not the periodic forced refresh) is what marks the map as

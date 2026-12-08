@@ -16,7 +16,16 @@ object NotificationInfoProvider {
     private val _current = MutableStateFlow<DashNotification?>(null)
     val current: StateFlow<DashNotification?> = _current.asStateFlow()
 
-    fun post(n: DashNotification) { _current.value = n }
+    /** Quantas mensagens o menu de cockpit guarda pra ler depois (mais nova primeiro). */
+    const val HISTORY_MAX = 10
+
+    private val _history = MutableStateFlow<List<DashNotification>>(emptyList())
+    val history: StateFlow<List<DashNotification>> = _history.asStateFlow()
+
+    fun post(n: DashNotification) {
+        _current.value = n
+        _history.value = (listOf(n) + _history.value.filter { it.key != n.key }).take(HISTORY_MAX)
+    }
     fun clear(key: String) { if (_current.value?.key == key) _current.value = null }
 }
 
